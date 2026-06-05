@@ -1,0 +1,2274 @@
+import { useState, useEffect, useRef } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { useJoinWaitlist, useGetWaitlistCount, useSubmitQuiz, useGetAdminDashboard, useGetRecommendation } from "@workspace/api-client-react";
+import type { RecommendResult } from "@workspace/api-client-react";
+import { motion, AnimatePresence } from "framer-motion";
+
+const queryClient = new QueryClient();
+
+const scrollTo = (id: string) => {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: "smooth" });
+};
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+
+function Navbar() {
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handler = () => setScrolled(window.scrollY > 40);
+    window.addEventListener("scroll", handler);
+    return () => window.removeEventListener("scroll", handler);
+  }, []);
+
+  return (
+    <nav
+      className={`fixed top-0 left-0 w-full z-50 transition-all duration-500 ${
+        scrolled
+          ? "bg-[var(--bone)]/90 backdrop-blur-md py-4 border-b border-[var(--taupe)]/20"
+          : "bg-transparent py-7"
+      }`}
+    >
+      <div className="max-w-[1200px] mx-auto px-8 flex items-center justify-between">
+        <div
+          className="font-serif italic text-[28px] tracking-[4px] text-[var(--darkest)] cursor-pointer"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        >
+          noma
+        </div>
+        <div className="hidden md:flex items-center gap-10 text-[10px] uppercase tracking-[3.5px] text-[var(--deep)] font-light">
+          {[
+            { id: "products", label: "products" },
+            { id: "why", label: "why noma" },
+            { id: "science", label: "science" },
+            { id: "for", label: "for you" },
+            { id: "quiz", label: "quiz" },
+            { id: "about", label: "about" },
+            { id: "join", label: "join" },
+          ].map(({ id, label }) => (
+            <button
+              key={id}
+              onClick={() => scrollTo(id)}
+              className="hover:text-[var(--darkest)] transition-colors duration-200"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+// ── Hero ──────────────────────────────────────────────────────────────────────
+
+function Hero() {
+  return (
+    <section className="relative min-h-[100dvh] bg-[var(--bone)] overflow-hidden">
+      {/* Vertical rule */}
+      <div className="absolute inset-y-0 left-1/2 w-px bg-[var(--taupe)]/15 pointer-events-none hidden lg:block" />
+
+      <div className="max-w-[1200px] mx-auto px-8 grid md:grid-cols-2 min-h-[100dvh] items-center gap-0">
+        {/* Left — type */}
+        <div className="flex flex-col justify-center pt-28 pb-16 lg:py-0 lg:pr-16">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.6, delay: 0.1 }}
+            className="text-[10px] uppercase tracking-[5px] text-[var(--taupe)] mb-10"
+          >
+            GLP-1 supplement system
+          </motion.div>
+
+          <motion.h1
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1.1, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="text-6xl md:text-7xl xl:text-8xl leading-[0.95] mb-10 text-[var(--darkest)]"
+          >
+            Move well.
+            <br />
+            <span className="italic text-[var(--accent-color)]">Feel well.</span>
+          </motion.h1>
+
+          <motion.p
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, delay: 0.38, ease: [0.16, 1, 0.3, 1] }}
+            className="font-serif italic text-2xl md:text-3xl leading-snug text-[var(--darkest)] max-w-lg mb-6"
+          >
+            A supplement system formulated for the nutritional gaps GLP-1 medications create.
+          </motion.p>
+
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, delay: 0.46, ease: [0.16, 1, 0.3, 1] }}
+            className="text-base md:text-lg font-light leading-relaxed tracking-wide text-[var(--deep)] max-w-md mb-14"
+          >
+            GLP-1 medications suppress appetite. Your muscle doesn't know why
+            you're eating less.
+          </motion.p>
+
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.9, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            className="flex flex-col items-start gap-5"
+          >
+            <button onClick={() => scrollTo("quiz")} className="btn-noma">
+              Find your routine
+            </button>
+            <button
+              onClick={() => scrollTo("join")}
+              className="text-[10px] uppercase tracking-[5px] text-[var(--taupe)] hover:text-[var(--darkest)] transition-colors duration-200"
+            >
+              Join the waitlist
+            </button>
+          </motion.div>
+        </div>
+
+        {/* Right — hero photo */}
+        <motion.div
+          initial={{ opacity: 0, scale: 1.03 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 1.4, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+          className="hidden md:block relative h-full min-h-[100dvh]"
+        >
+          <img
+            src="/images/hero_movement.png"
+            alt="Woman in warrior pose, early morning light"
+            className="absolute inset-0 w-full h-full object-cover object-center"
+            onError={(e) => { e.currentTarget.style.display = "none"; }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[var(--bone)] via-[var(--bone)]/10 to-transparent" />
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+// ── Products ──────────────────────────────────────────────────────────────────
+
+function PouchEmailForm({
+  productName,
+  ctaLabel = "Join waitlist",
+}: {
+  productName: string;
+  ctaLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [done, setDone] = useState(false);
+  const joinMut = useJoinWaitlist();
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email) return;
+    joinMut.mutate(
+      { data: { email, quizResult: productName.toLowerCase() } },
+      { onSuccess: () => setDone(true) }
+    );
+  };
+
+  const displayName = productName.charAt(0).toUpperCase() + productName.slice(1);
+
+  return (
+    <AnimatePresence mode="wait">
+      {done ? (
+        <motion.div
+          key="done"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+        >
+          <p className="text-[11px] uppercase tracking-[3px] text-[var(--taupe)] text-center py-3">
+            You're on the list for {displayName}.
+          </p>
+          <ReferralPrompt centered />
+        </motion.div>
+      ) : open ? (
+        <motion.form
+          key="form"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.25 }}
+          onSubmit={handleSubmit}
+          className="flex gap-2"
+        >
+          <input
+            type="email"
+            placeholder="your@email.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoFocus
+            className="flex-grow p-3 bg-transparent border border-[var(--taupe)]/60 text-xs font-light placeholder:text-[var(--taupe)] focus:outline-none focus:border-[var(--darkest)] transition-colors min-w-0"
+          />
+          <button
+            type="submit"
+            disabled={joinMut.isPending}
+            className="btn-noma px-4 text-xs whitespace-nowrap"
+          >
+            {joinMut.isPending ? "..." : "Join"}
+          </button>
+        </motion.form>
+      ) : (
+        <motion.button
+          key="cta"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={() => setOpen(true)}
+          className="btn-noma w-full"
+        >
+          {ctaLabel}
+        </motion.button>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function OrderNowFlow({
+  productName,
+  ctaLabel = "Order now",
+}: {
+  productName: string;
+  ctaLabel?: string;
+}) {
+  const [phase, setPhase] = useState<"default" | "soldout" | "confirmed">("default");
+  const [email, setEmail] = useState("");
+  const [copied, setCopied] = useState(false);
+  const joinMut = useJoinWaitlist();
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email) return;
+    joinMut.mutate(
+      { data: { email, quizResult: productName.toLowerCase() } },
+      { onSuccess: () => setPhase("confirmed") }
+    );
+  };
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(window.location.href);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const btnBase =
+    "w-full px-6 py-4 text-[11px] uppercase tracking-[4px] font-light border border-[var(--darkest)] text-[var(--darkest)] bg-transparent hover:bg-[var(--darkest)] hover:text-[var(--bone)] transition-colors duration-200";
+
+  if (phase === "default") {
+    return (
+      <button type="button" onClick={() => setPhase("soldout")} className={btnBase}>
+        {ctaLabel}
+      </button>
+    );
+  }
+
+  if (phase === "soldout") {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+      >
+        <p className="font-serif italic text-lg text-[var(--darkest)] mb-2">
+          You're early. We sold out.
+        </p>
+        <p className="text-xs font-light leading-relaxed text-[var(--deep)] mb-4">
+          Enter your email and we'll notify you when your order is ready.
+        </p>
+        <form onSubmit={handleSubmit}>
+          <input
+            type="email"
+            placeholder="your@email.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoFocus
+            className="w-full p-3 bg-transparent border border-[var(--taupe)]/60 text-xs font-light placeholder:text-[var(--taupe)] focus:outline-none focus:border-[var(--darkest)] transition-colors mb-2"
+          />
+          <button
+            type="submit"
+            disabled={joinMut.isPending}
+            className={`${btnBase} ${joinMut.isPending ? "opacity-60 cursor-not-allowed" : ""}`}
+          >
+            {joinMut.isPending ? "Sending..." : "Notify me"}
+          </button>
+          <p className="text-[10px] text-[var(--taupe)] text-center mt-2">
+            No spam. Unsubscribe anytime.
+          </p>
+        </form>
+      </motion.div>
+    );
+  }
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <p className="font-serif italic text-lg text-[var(--darkest)] mb-2">
+        You're on the list.
+      </p>
+      <p className="text-xs font-light leading-relaxed text-[var(--deep)] mb-4">
+        We'll be in touch when your order is ready.
+      </p>
+      <div className="border-t border-[var(--taupe)]/25 my-4" />
+      <p className="text-[10px] uppercase tracking-[3px] text-[var(--taupe)] mb-2">
+        Know someone on a GLP-1? Share this.
+      </p>
+      <button
+        type="button"
+        onClick={handleCopy}
+        className="text-[10px] uppercase tracking-[3px] border-b border-[var(--taupe)]/50 text-[var(--deep)] pb-px hover:text-[var(--darkest)] hover:border-[var(--darkest)] transition-colors"
+      >
+        {copied ? "Copied." : "Copy link"}
+      </button>
+    </motion.div>
+  );
+}
+
+const GROUND_PROOF = [
+  "Protein · collagen · micronutrients in one pouch",
+  "Clinically dosed for GLP-1 users — not a general formula",
+  "Replaces ~$256/month in premium supplements",
+  "Single-use compostable · zero plastic",
+];
+
+const LIFT_PROOF = [
+  "Pre + post-workout sticks — two moments, one pouch",
+  "Creatine — strongest evidence for women 40–55",
+  "Taken alongside Ground on training days",
+  "Replaces ~$115/month in premium supplements",
+];
+
+function CompactIngredientRow({
+  name,
+  benefit,
+  dose,
+  cost,
+}: {
+  name: string;
+  benefit: string;
+  dose: string;
+  cost: number;
+}) {
+  return (
+    <div className="grid grid-cols-[1fr_60px_80px] py-2.5 border-b border-[var(--taupe)]/10 text-xs">
+      <div>
+        <div className="font-light text-[var(--deep)]">{name}</div>
+        <div className="text-[9px] uppercase tracking-[1.5px] text-[var(--taupe)] mt-0.5">{benefit}</div>
+      </div>
+      <div className="text-right font-light text-[var(--deep)] self-center">{dose}</div>
+      <div className="text-right font-light text-[var(--deep)] self-center">${cost}</div>
+    </div>
+  );
+}
+
+function Products() {
+  const [groundOpen, setGroundOpen] = useState(false);
+  const [liftOpen, setLiftOpen] = useState(false);
+
+  return (
+    <section id="products" className="bg-[var(--bone)]">
+      {/* Header */}
+      <div className="pt-[100px] pb-14 px-8 text-center">
+        <motion.p
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true, margin: "-60px" }}
+          transition={{ duration: 0.7 }}
+          className="text-[9px] uppercase tracking-[4px] text-[var(--taupe)] mb-5"
+        >
+          The Daily System
+        </motion.p>
+        <motion.h2
+          initial={{ opacity: 0, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-60px" }}
+          transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+          className="text-4xl md:text-5xl italic mb-5"
+        >
+          Pick your pouch. Start your day.
+        </motion.h2>
+        <motion.p
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true, margin: "-40px" }}
+          transition={{ duration: 0.8, delay: 0.1 }}
+          className="text-sm font-light text-[var(--deep)]/70"
+        >
+          One compostable daily pouch. Everything your body needs. Two formats — one for rest days, one for workout days.
+        </motion.p>
+      </div>
+
+      {/* Two-column grid — flush */}
+      <div className="relative grid md:grid-cols-2">
+
+        {/* Protocol upsell pill — centered between columns on desktop */}
+        <div className="hidden md:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
+          <button
+            onClick={() => scrollTo("join")}
+            className="bg-[var(--darkest)] text-[var(--bone)] px-4 py-3 text-[9px] uppercase tracking-[2px] text-center leading-relaxed hover:bg-[var(--deep)] transition-colors shadow-lg"
+          >
+            + Add Lift to Ground
+            <br />
+            Save $8/mo with the Protocol
+          </button>
+        </div>
+
+        {/* ── Column 01: Ground ── */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-60px" }}
+          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+          className="flex flex-col"
+        >
+          {/* Photo */}
+          <div
+            className="flex items-center justify-center overflow-hidden"
+            style={{ height: 320, backgroundColor: "#ede7dc" }}
+          >
+            <img
+              src="/images/noma_ground_pouch_v8.png"
+              alt="Noma Ground — daily GLP-1 companion pouch on travertine"
+              className="h-full w-full object-cover"
+              onError={(e) => {
+                const t = e.currentTarget.parentElement!;
+                e.currentTarget.style.display = "none";
+                t.innerHTML = '<span style="font-family:serif;font-size:2rem;letter-spacing:0.2em;color:#5a4a3a">GROUND</span>';
+              }}
+            />
+          </div>
+
+          {/* Card body */}
+          <div className="bg-[var(--parchment)] p-8 md:p-10 flex flex-col flex-grow">
+            <div className="flex justify-between items-start mb-4">
+              <span className="text-[9px] uppercase tracking-[4px] text-[var(--taupe)]">01</span>
+              <span className="text-[9px] uppercase tracking-[4px] text-[var(--taupe)]">Daily Foundation</span>
+            </div>
+            <h3 className="text-3xl tracking-widest mb-2">GROUND</h3>
+            <p className="text-[9px] uppercase tracking-[3px] text-[var(--taupe)] mb-5">
+              Every day · 30 pouches · $1.83 per day
+            </p>
+
+            {/* Price block */}
+            <div className="mb-2">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-[9px] uppercase tracking-[3px] text-[var(--taupe)]">From</span>
+                <span className="font-serif text-[40px] font-light text-[var(--darkest)] leading-none">$55</span>
+                <span className="font-serif text-base text-[var(--taupe)]">/mo</span>
+              </div>
+              <p className="text-[9px] font-light text-[var(--taupe)] mt-1.5">
+                $69 one-time · cancel anytime
+              </p>
+            </div>
+
+            <div className="border-t border-[var(--taupe)]/30 my-5" />
+
+            {/* Proof points */}
+            <div className="space-y-2.5 mb-0">
+              {GROUND_PROOF.map((p) => (
+                <p key={p} className="text-[12px] font-light text-[var(--deep)] leading-snug">
+                  <span className="text-[var(--accent-color)]">✓</span>{" "}
+                  {p}
+                </p>
+              ))}
+            </div>
+
+            <div className="border-t border-[var(--taupe)]/30 my-5" />
+
+            {/* Accordion */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setGroundOpen((o) => !o)}
+                className="w-full flex justify-between items-center text-[11px] font-light text-[var(--deep)] cursor-pointer"
+              >
+                <span>See what's inside (12 ingredients)</span>
+                <span
+                  className="text-lg text-[var(--taupe)] transition-transform duration-300"
+                  style={{ transform: groundOpen ? "rotate(45deg)" : "rotate(0deg)" }}
+                >
+                  +
+                </span>
+              </button>
+              <div
+                className="overflow-hidden transition-all duration-500 ease-in-out"
+                style={{ maxHeight: groundOpen ? "700px" : "0px" }}
+              >
+                <div className="pt-4">
+                  <div className="grid grid-cols-[1fr_60px_80px] text-[9px] uppercase tracking-[2px] text-[var(--taupe)] pb-2 border-b border-[var(--taupe)]/30">
+                    <span>Ingredient / Benefit</span>
+                    <span className="text-right">Dose</span>
+                    <span className="text-right">Cost/mo</span>
+                  </div>
+                  {GROUND_ROWS.map((r) => (
+                    <CompactIngredientRow
+                      key={r.name + "ga"}
+                      name={r.name}
+                      benefit={r.benefit}
+                      dose={r.dose}
+                      cost={r.cost}
+                    />
+                  ))}
+                  <div className="flex justify-between items-baseline pt-3">
+                    <span className="text-[9px] uppercase tracking-[2px] text-[var(--taupe)]">
+                      If bought separately
+                    </span>
+                    <span className="font-serif text-sm text-[var(--darkest)]">
+                      ~$256 / month
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <OrderNowFlow productName="ground" />
+            </div>
+          </div>
+        </motion.div>
+
+        {/* ── Column 02: Lift ── */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-60px" }}
+          transition={{ duration: 0.8, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+          className="flex flex-col"
+        >
+          {/* Photo */}
+          <div
+            className="flex items-center justify-center overflow-hidden"
+            style={{ height: 320, backgroundColor: "#ede7dc" }}
+          >
+            <img
+              src="/images/noma_lift_pouch_v2.png"
+              alt="Noma Lift — workout GLP-1 companion pouch on travertine"
+              className="h-full w-full object-cover"
+              onError={(e) => {
+                const t = e.currentTarget.parentElement!;
+                e.currentTarget.style.display = "none";
+                t.innerHTML = '<span style="font-family:serif;font-size:2rem;letter-spacing:0.2em;color:#5a4a3a">LIFT</span>';
+              }}
+            />
+          </div>
+
+          {/* Card body */}
+          <div className="bg-[var(--parchment)] p-8 md:p-10 flex flex-col flex-grow">
+            <div className="flex justify-between items-start mb-4">
+              <span className="text-[9px] uppercase tracking-[4px] text-[var(--taupe)]">02</span>
+              <span className="text-[9px] uppercase tracking-[4px] text-[var(--taupe)]">Workout Add-on</span>
+            </div>
+            <h3 className="text-3xl tracking-widest mb-2">LIFT</h3>
+            <p className="text-[9px] uppercase tracking-[3px] text-[var(--taupe)] mb-5">
+              3x per week · 12 pouches · $2.33 per workout
+            </p>
+
+            {/* Price block */}
+            <div className="mb-2">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-[9px] uppercase tracking-[3px] text-[var(--taupe)]">From</span>
+                <span className="font-serif text-[40px] font-light text-[var(--darkest)] leading-none">$28</span>
+                <span className="font-serif text-base text-[var(--taupe)]">/mo</span>
+              </div>
+              <p className="text-[9px] font-light text-[var(--taupe)] mt-1.5">
+                $35 one-time · add-on to Ground
+              </p>
+            </div>
+
+            <div className="border-t border-[var(--taupe)]/30 my-5" />
+
+            {/* Proof points */}
+            <div className="space-y-2.5">
+              {LIFT_PROOF.map((p) => (
+                <p key={p} className="text-[12px] font-light text-[var(--deep)] leading-snug">
+                  <span className="text-[var(--accent-color)]">✓</span>{" "}
+                  {p}
+                </p>
+              ))}
+            </div>
+
+            <div className="border-t border-[var(--taupe)]/30 my-5" />
+
+            {/* Accordion */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setLiftOpen((o) => !o)}
+                className="w-full flex justify-between items-center text-[11px] font-light text-[var(--deep)] cursor-pointer"
+              >
+                <span>See what's inside (7 ingredients + 2 sticks)</span>
+                <span
+                  className="text-lg text-[var(--taupe)] transition-transform duration-300"
+                  style={{ transform: liftOpen ? "rotate(45deg)" : "rotate(0deg)" }}
+                >
+                  +
+                </span>
+              </button>
+              <div
+                className="overflow-hidden transition-all duration-500 ease-in-out"
+                style={{ maxHeight: liftOpen ? "700px" : "0px" }}
+              >
+                <div className="pt-4">
+                  <p className="text-[9px] uppercase tracking-[3px] text-[var(--accent-color)] mb-2">
+                    Pre-workout stick
+                  </p>
+                  <div className="grid grid-cols-[1fr_60px_80px] text-[9px] uppercase tracking-[2px] text-[var(--taupe)] pb-2 border-b border-[var(--taupe)]/30">
+                    <span>Ingredient / Benefit</span>
+                    <span className="text-right">Dose</span>
+                    <span className="text-right">Cost/mo</span>
+                  </div>
+                  {LIFT_PRE_ROWS.map((r) => (
+                    <CompactIngredientRow
+                      key={r.name + "la"}
+                      name={r.name}
+                      benefit={r.benefit}
+                      dose={r.dose}
+                      cost={r.cost}
+                    />
+                  ))}
+                  <p className="text-[9px] uppercase tracking-[3px] text-[var(--deep)] mt-4 mb-2">
+                    Post-workout stick
+                  </p>
+                  {LIFT_POST_ROWS.map((r) => (
+                    <CompactIngredientRow
+                      key={r.name + "lb"}
+                      name={r.name}
+                      benefit={r.benefit}
+                      dose={r.dose}
+                      cost={r.cost}
+                    />
+                  ))}
+                  <div className="flex justify-between items-baseline pt-3">
+                    <span className="text-[9px] uppercase tracking-[2px] text-[var(--taupe)]">
+                      If bought separately
+                    </span>
+                    <span className="font-serif text-sm text-[var(--darkest)]">
+                      ~$115 / month
+                    </span>
+                  </div>
+                  <p className="text-[9px] font-light italic text-[var(--deep)]/60 mt-1">
+                    Per month at 12 workout servings (3x per week)
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <OrderNowFlow productName="lift" />
+            </div>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+// ── Science ───────────────────────────────────────────────────────────────────
+
+function Science() {
+  return (
+    <section id="science" className="bg-[var(--sand)] overflow-hidden">
+      {/* Full-bleed image strip */}
+      <div className="relative h-[45vw] max-h-[520px] overflow-hidden">
+        <img
+          src="/images/science_movement.png"
+          alt="Two women in their late 40s walking together, golden morning light"
+          className="w-full h-full object-cover object-center"
+          onError={(e) => { e.currentTarget.style.display = "none"; }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[var(--sand)]/30 to-[var(--sand)]" />
+      </div>
+
+      <div className="py-[80px] max-w-[1200px] mx-auto px-8">
+        <motion.h2
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-80px" }}
+          transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+          className="text-4xl md:text-5xl mb-16"
+        >
+          The science behind the system
+        </motion.h2>
+
+        <div className="grid md:grid-cols-2 gap-16 md:gap-24 items-start">
+          {/* Editorial text */}
+          <div className="space-y-7 font-light text-[17px] leading-[1.75] text-[var(--deep)]">
+            <p>
+              GLP-1 medications can cause 40–60% of total weight loss to come
+              from lean muscle mass without active nutritional support. That's
+              not a side effect — it's a predictable outcome of eating less
+              protein.
+            </p>
+            <p>
+              The clinical target for muscle preservation is 1.2–1.6g of protein
+              per kg of bodyweight per day. On a GLP-1, compressed appetite
+              makes that target harder to reach — not easier.
+            </p>
+            <p>
+              Creatine has the strongest evidence base for postmenopausal women
+              specifically — for lean mass preservation and cognitive function.
+              It's one of the most under-prescribed interventions in this
+              population.
+            </p>
+            <p>
+              Up to 50% of GLP-1 users report GI side effects that directly
+              impact exercise capacity. Ginger extract at 1–2g has clinical
+              support for nausea reduction. Ground was formulated around that
+              number.
+            </p>
+          </div>
+
+          {/* Stats */}
+          <div className="space-y-14">
+            {[
+              {
+                stat: "40–60%",
+                desc: "of weight loss on GLP-1s can come from lean mass in some studies — making nutritional support critical",
+                cite: "Neeland IJ, Linge J, Birkenfeld AL. Diabetes Obes Metab. 2024;26(Suppl. 4):16–27",
+              },
+              {
+                stat: "50%",
+                desc: "of GLP-1 users report GI side effects that directly impact their ability to exercise",
+                cite: null,
+              },
+              {
+                stat: "1.6g",
+                desc: "of protein per kg bodyweight per day is the clinical target for muscle preservation",
+                cite: null,
+              },
+            ].map(({ stat, desc, cite }, i) => (
+              <motion.div
+                key={stat}
+                initial={{ opacity: 0, x: 20 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, margin: "-40px" }}
+                transition={{
+                  duration: 0.8,
+                  delay: i * 0.1,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+              >
+                <div className="text-6xl md:text-7xl font-serif font-light mb-3 text-[var(--darkest)] tracking-tight">
+                  {stat}
+                </div>
+                <p className="font-light text-[var(--deep)] mb-2 leading-snug">
+                  {desc}
+                </p>
+                {cite && (
+                  <p className="text-[10px] uppercase tracking-widest text-[var(--taupe)]">
+                    {cite}
+                  </p>
+                )}
+              </motion.div>
+            ))}
+
+            <a
+              href="#"
+              className="inline-block text-[11px] uppercase tracking-[2.5px] border-b border-[var(--accent-color)] text-[var(--accent-color)] pb-px hover:text-[var(--darkest)] hover:border-[var(--darkest)] transition-colors"
+            >
+              Read the research
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Science body image */}
+      <div className="relative h-[50vw] max-h-[580px] overflow-hidden">
+        <img
+          src="/images/science_body.png"
+          alt="Woman in profile showing genuine muscle definition, warm sand wall"
+          className="w-full h-full object-cover object-center"
+          onError={(e) => { e.currentTarget.style.display = "none"; }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[var(--sand)] via-transparent to-transparent" />
+      </div>
+    </section>
+  );
+}
+
+// ── Quiz ──────────────────────────────────────────────────────────────────────
+
+const QUIZ_QUESTIONS = [
+  {
+    id: "duration",
+    text: "How long have you been on a GLP-1?",
+    options: ["Under 3 months", "3–6 months", "6–12 months", "Over a year"],
+  },
+  {
+    id: "dose_stage",
+    text: "Where are you in your dose journey?",
+    options: ["Just started", "Titrating", "At maintenance dose"],
+  },
+  {
+    id: "challenge",
+    text: "What's your biggest challenge right now?",
+    options: ["Nausea / GI", "Low energy", "Hair / skin", "Muscle loss / weakness"],
+  },
+  {
+    id: "goal",
+    text: "What's your main goal on GLP-1?",
+    options: ["Preserve muscle", "Manage side effects", "Energy", "Hair, skin & nails"],
+  },
+  {
+    id: "protein",
+    text: "How much protein do you get per day?",
+    options: ["Under 40g", "40–70g", "70–100g", "Over 100g", "Unsure"],
+  },
+  {
+    id: "exercise_type",
+    text: "What kind of movement do you do?",
+    options: ["None right now", "Walking / light cardio", "Strength", "Mixed"],
+  },
+  {
+    id: "exercise_freq",
+    text: "How often do you exercise?",
+    options: ["Rarely / never", "1–2x per week", "3–4x", "5+"],
+  },
+  {
+    id: "energy_level",
+    text: "How's your energy throughout the day?",
+    options: ["Low all day", "Crashes mid-day", "Pretty consistent", "Varies with dose days"],
+  },
+  {
+    id: "diet",
+    text: "Any dietary preferences?",
+    options: ["None", "Vegetarian", "Vegan", "Dairy-free / lactose intolerant"],
+  },
+  {
+    id: "age_range",
+    text: "What's your age range?",
+    options: ["25–34", "35–44", "45–54", "55–64", "65+"],
+  },
+];
+
+const CLINICAL_INSIGHTS: Record<string, string> = {
+  "challenge:Muscle loss / weakness":
+    "Studies show 25–39% of GLP-1 weight loss can come from lean mass. Resistance training + creatine is the strongest evidence-based counter.",
+  "challenge:Nausea / GI":
+    "Ginger extract (5% gingerols, 1,000 mg/day) has direct clinical evidence for reducing GLP-1-related nausea.",
+  "protein:Under 40g":
+    "At this level, muscle preservation gets harder. Most evidence points to 1.2–1.6 g/kg body weight as the target during caloric restriction.",
+  "duration:Under 3 months":
+    "The first 90 days are when side effects peak during titration — the most critical window for nutritional support.",
+};
+
+const PROFILE_LABELS: Record<string, string> = {
+  duration: "Time on GLP-1",
+  dose_stage: "Dose stage",
+  challenge: "Top challenge",
+  goal: "Main goal",
+  protein: "Protein / day",
+  exercise_type: "Exercise type",
+  exercise_freq: "Exercise freq.",
+  energy_level: "Energy",
+  diet: "Dietary needs",
+  age_range: "Age range",
+};
+
+function QuizProgressBar({ step, total }: { step: number; total: number }) {
+  return (
+    <div className="w-full h-px bg-[var(--taupe)]/20 mb-8 relative">
+      <div
+        className="absolute left-0 top-0 h-px bg-[var(--darkest)] transition-all duration-500 ease-out"
+        style={{ width: `${((step) / total) * 100}%` }}
+      />
+    </div>
+  );
+}
+
+function ConfidenceBadge({ confidence, mode }: { confidence: string; mode: string }) {
+  const colors: Record<string, string> = {
+    High: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    Moderate: "bg-amber-50 text-amber-700 border-amber-200",
+    Flagged: "bg-red-50 text-red-700 border-red-200",
+  };
+  return (
+    <div className="flex items-center gap-2 flex-wrap">
+      <span className={`inline-block px-2 py-0.5 text-[9px] uppercase tracking-[2px] border ${colors[confidence] ?? colors["Moderate"]}`}>
+        {confidence} confidence
+      </span>
+      <span className="text-[9px] uppercase tracking-[2px] text-[var(--taupe)] border border-[var(--taupe)]/30 px-2 py-0.5">
+        {mode === "claude" ? "AI-powered" : "Local engine"}
+      </span>
+    </div>
+  );
+}
+
+function ProductResultCard({ pick, why }: { pick: string; why: string }) {
+  const isProtocol = pick === "Protocol";
+  const isLift = pick === "Lift";
+  const bg = isProtocol ? "bg-[var(--darkest)]" : "bg-[var(--parchment)]";
+  const textMain = isProtocol ? "text-[var(--bone)]" : "text-[var(--darkest)]";
+  const textSub = isProtocol ? "text-[var(--bone)]/60" : "text-[var(--taupe)]";
+  const label = isProtocol ? "Ground + Lift — The Full System" : isLift ? "Lift — Workout Add-on" : "Ground — Daily Foundation";
+  return (
+    <div className={`${bg} p-6 mt-4`}>
+      <p className={`text-[9px] uppercase tracking-[3px] mb-2 ${textSub}`}>Recommended</p>
+      <h4 className={`text-2xl tracking-widest mb-3 ${textMain}`}>{pick.toUpperCase()}</h4>
+      <p className={`text-[9px] uppercase tracking-[2px] mb-3 ${textSub}`}>{label}</p>
+      <p className={`text-xs font-light leading-relaxed ${isProtocol ? "text-[var(--bone)]/80" : "text-[var(--deep)]"}`}>{why}</p>
+      <button
+        onClick={() => scrollTo("join")}
+        className={`mt-4 w-full px-4 py-3 text-[10px] uppercase tracking-[3px] border transition-colors duration-200 ${
+          isProtocol
+            ? "border-[var(--bone)]/40 text-[var(--bone)] hover:bg-[var(--bone)]/10"
+            : "border-[var(--darkest)] text-[var(--darkest)] hover:bg-[var(--darkest)] hover:text-[var(--bone)]"
+        }`}
+      >
+        Reserve my spot
+      </button>
+    </div>
+  );
+}
+
+function Quiz() {
+  const [step, setStep] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [insight, setInsight] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [joined, setJoined] = useState(false);
+  const [result, setResult] = useState<RecommendResult | null>(null);
+  const [showEvidence, setShowEvidence] = useState(false);
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  const recommendMut = useGetRecommendation();
+  const joinWaitlistMut = useJoinWaitlist();
+
+  const TOTAL = QUIZ_QUESTIONS.length;
+
+  useEffect(() => {
+    if (result && resultRef.current) {
+      resultRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [result]);
+
+  const handleAnswer = (val: string) => {
+    const q = QUIZ_QUESTIONS[step]!;
+    const nextAnswers = { ...answers, [q.id]: val };
+    setAnswers(nextAnswers);
+
+    const insightKey = `${q.id}:${val}`;
+    const insightText = CLINICAL_INSIGHTS[insightKey] ?? null;
+    setInsight(insightText);
+
+    if (step < TOTAL - 1) {
+      setTimeout(() => {
+        setStep((s) => s + 1);
+        setInsight(null);
+      }, insightText ? 2200 : 380);
+    } else {
+      setTimeout(() => {
+        recommendMut.mutate(
+          { data: { answers: nextAnswers } },
+          { onSuccess: (data) => setResult(data) }
+        );
+      }, insightText ? 2200 : 380);
+    }
+  };
+
+  const handleEmailSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !result) return;
+    joinWaitlistMut.mutate(
+      {
+        data: {
+          email,
+          quizResult: result.recommendation.product.pick.toLowerCase(),
+          productPreference: result.recommendation.product.pick.toLowerCase(),
+        },
+      },
+      { onSuccess: () => setJoined(true) }
+    );
+  };
+
+  const predictedPick = (): string | null => {
+    if (Object.keys(answers).length < 5) return null;
+    const a = answers;
+    const active =
+      (a["exercise_type"] === "Strength" || a["exercise_type"] === "Mixed") ||
+      (a["exercise_freq"] === "3–4x" || a["exercise_freq"] === "5+");
+    const muscle = a["goal"] === "Preserve muscle" || a["challenge"] === "Muscle loss / weakness";
+    if (active || muscle) return "Protocol";
+    return "Ground";
+  };
+
+  const isRunning = recommendMut.isPending;
+
+  return (
+    <section id="quiz" className="py-[100px] bg-[var(--bone)]">
+      <div className="max-w-[1200px] mx-auto px-8">
+
+        {/* Header */}
+        {!result && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+            className="mb-12"
+          >
+            <h2 className="text-4xl md:text-5xl mb-3">Find your routine</h2>
+            <p className="text-[10px] uppercase tracking-[4px] text-[var(--taupe)]">
+              Ten questions. Evidence-grounded recommendation.
+            </p>
+          </motion.div>
+        )}
+
+        {/* ── Quiz in progress ── */}
+        {!result && (
+          <div className="grid lg:grid-cols-[1fr_300px] gap-12 items-start">
+
+            {/* Left — question panel */}
+            <div>
+              <QuizProgressBar step={step} total={TOTAL} />
+
+              <div className="bg-[var(--parchment)] p-8 md:p-12 min-h-[340px] flex flex-col justify-center">
+                <AnimatePresence mode="wait">
+                  {!isRunning ? (
+                    <motion.div
+                      key={`q-${step}`}
+                      initial={{ opacity: 0, x: 16 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -16 }}
+                      transition={{ duration: 0.3 }}
+                      className="w-full"
+                    >
+                      <div className="text-[9px] uppercase tracking-[4px] text-[var(--taupe)] mb-6">
+                        {step + 1} / {TOTAL}
+                      </div>
+                      <h3 className="text-xl md:text-2xl mb-6 leading-snug">
+                        {QUIZ_QUESTIONS[step]!.text}
+                      </h3>
+
+                      {/* Clinical insight flash */}
+                      <AnimatePresence>
+                        {insight && (
+                          <motion.div
+                            key="insight"
+                            initial={{ opacity: 0, y: -6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0 }}
+                            className="bg-[var(--sand)] border-l-2 border-[var(--accent-color)] px-4 py-3 mb-5"
+                          >
+                            <p className="text-[11px] font-light text-[var(--deep)] leading-relaxed">
+                              <span className="text-[var(--accent-color)] uppercase tracking-[2px] text-[9px] font-normal block mb-1">Clinical note</span>
+                              {insight}
+                            </p>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+
+                      <div className="space-y-2">
+                        {QUIZ_QUESTIONS[step]!.options.map((opt) => (
+                          <button
+                            key={opt}
+                            onClick={() => handleAnswer(opt)}
+                            className={`w-full p-4 border text-left text-sm font-light transition-all duration-200 ${
+                              answers[QUIZ_QUESTIONS[step]!.id] === opt
+                                ? "bg-[var(--darkest)] border-[var(--darkest)] text-[var(--bone)]"
+                                : "border-[var(--taupe)]/50 bg-transparent hover:border-[var(--darkest)] text-[var(--deep)]"
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        ))}
+                      </div>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="loading"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      className="text-center py-8"
+                    >
+                      <p className="text-[10px] uppercase tracking-[4px] text-[var(--taupe)] mb-3">Building your protocol</p>
+                      <div className="flex gap-1 justify-center">
+                        {[0, 1, 2].map((i) => (
+                          <motion.div
+                            key={i}
+                            className="w-1.5 h-1.5 bg-[var(--taupe)] rounded-full"
+                            animate={{ opacity: [0.3, 1, 0.3] }}
+                            transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2 }}
+                          />
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
+
+            {/* Right — live profile panel */}
+            <div className="hidden lg:block">
+              <div className="bg-[var(--sand)] p-6 sticky top-28">
+                <p className="text-[9px] uppercase tracking-[3px] text-[var(--taupe)] mb-4">
+                  Your profile
+                </p>
+                <div className="space-y-3">
+                  {QUIZ_QUESTIONS.map((q) => {
+                    const val = answers[q.id];
+                    return val ? (
+                      <div key={q.id} className="flex flex-col">
+                        <span className="text-[9px] uppercase tracking-[2px] text-[var(--taupe)]">
+                          {PROFILE_LABELS[q.id]}
+                        </span>
+                        <span className="text-xs font-light text-[var(--deep)] mt-0.5">{val}</span>
+                      </div>
+                    ) : null;
+                  })}
+                </div>
+                {predictedPick() && (
+                  <div className="border-t border-[var(--taupe)]/20 mt-4 pt-4">
+                    <p className="text-[9px] uppercase tracking-[2px] text-[var(--taupe)] mb-1">
+                      Leaning toward
+                    </p>
+                    <p className="text-sm font-light text-[var(--darkest)]">{predictedPick()}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── Result screen ── */}
+        {result && (
+          <motion.div
+            ref={resultRef}
+            key="result"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {/* Top meta row */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-10">
+              <div>
+                <h2 className="text-4xl md:text-5xl mb-2">Your protocol</h2>
+                <p className="text-[10px] uppercase tracking-[4px] text-[var(--taupe)]">
+                  {result.evidenceCount} clinical claims matched to your profile
+                </p>
+              </div>
+              <ConfidenceBadge confidence={result.confidence} mode={result.mode} />
+            </div>
+
+            <div className="grid lg:grid-cols-[1fr_340px] gap-12 items-start">
+              {/* Left — narrative */}
+              <div>
+                {/* Archetype */}
+                <div className="bg-[var(--parchment)] p-8 mb-6">
+                  <p className="text-[9px] uppercase tracking-[3px] text-[var(--accent-color)] mb-2">
+                    Your archetype
+                  </p>
+                  <h3 className="font-serif italic text-2xl text-[var(--darkest)] mb-1">
+                    {result.recommendation.archetype.name}
+                  </h3>
+                  <p className="text-sm font-light text-[var(--deep)] leading-relaxed">
+                    {result.recommendation.archetype.line}
+                  </p>
+                </div>
+
+                {/* What's happening */}
+                <div className="mb-6">
+                  <p className="text-[9px] uppercase tracking-[3px] text-[var(--taupe)] mb-3">
+                    What's happening
+                  </p>
+                  <p className="text-sm font-light text-[var(--deep)] leading-relaxed">
+                    {result.recommendation.whats_happening}
+                  </p>
+                </div>
+
+                {/* Behavior changes */}
+                <div className="mb-6">
+                  <p className="text-[9px] uppercase tracking-[3px] text-[var(--taupe)] mb-4">
+                    Free changes first
+                  </p>
+                  <div className="space-y-3">
+                    {result.recommendation.behavior_changes.map((b, i) => (
+                      <div key={i} className="border-t border-[var(--taupe)]/20 pt-3">
+                        <p className="text-[11px] uppercase tracking-[2px] text-[var(--darkest)] mb-1">
+                          {b.title}
+                        </p>
+                        <p className="text-xs font-light text-[var(--deep)] leading-relaxed">
+                          {b.detail}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Evidence toggle */}
+                <button
+                  type="button"
+                  onClick={() => setShowEvidence((v) => !v)}
+                  className="text-[10px] uppercase tracking-[3px] text-[var(--taupe)] border-b border-[var(--taupe)]/40 pb-px hover:text-[var(--darkest)] hover:border-[var(--darkest)] transition-colors"
+                >
+                  {showEvidence ? "Hide" : "Show"} evidence sources ({result.evidenceCount})
+                </button>
+                {showEvidence && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    className="mt-4 space-y-3 overflow-hidden"
+                  >
+                    {result.evidence.map((e, i) => (
+                      <div key={i} className="border-l-2 border-[var(--taupe)]/30 pl-3">
+                        <p className="text-[11px] font-light text-[var(--deep)] leading-relaxed mb-0.5">{e.claim}</p>
+                        <p className="text-[9px] text-[var(--taupe)] italic">{e.cite}</p>
+                      </div>
+                    ))}
+                    <p className="text-[9px] italic text-[var(--taupe)]/70 mt-2">
+                      Confidence score — Grounding: {result.judge.grounding}/5 · Specificity: {result.judge.specificity}/5
+                      {result.judge.note ? " · " + result.judge.note : ""}
+                    </p>
+                  </motion.div>
+                )}
+              </div>
+
+              {/* Right — product + email */}
+              <div>
+                <ProductResultCard
+                  pick={result.recommendation.product.pick}
+                  why={result.recommendation.product.why}
+                />
+
+                {/* Email capture */}
+                <div className="mt-6 bg-[var(--sand)] p-6">
+                  <AnimatePresence mode="wait">
+                    {!joined ? (
+                      <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                        <p className="text-[10px] uppercase tracking-[3px] text-[var(--taupe)] mb-4">
+                          Save your result & get early access
+                        </p>
+                        <form onSubmit={handleEmailSubmit} className="space-y-2">
+                          <input
+                            type="email"
+                            placeholder="your@email.com"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            required
+                            className="w-full p-3 bg-transparent border border-[var(--taupe)]/50 text-xs font-light placeholder:text-[var(--taupe)] focus:outline-none focus:border-[var(--darkest)] transition-colors"
+                          />
+                          <button
+                            type="submit"
+                            disabled={joinWaitlistMut.isPending}
+                            className="btn-noma w-full"
+                          >
+                            {joinWaitlistMut.isPending ? "Joining..." : "Get early access"}
+                          </button>
+                        </form>
+                      </motion.div>
+                    ) : (
+                      <motion.div key="done" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                        <p className="font-serif italic text-lg text-[var(--darkest)] mb-2">You're on the list.</p>
+                        <p className="text-xs font-light text-[var(--deep)] mb-4">We'll be in touch when Noma launches.</p>
+                        <ReferralPrompt />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Restart */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep(0);
+                    setAnswers({});
+                    setResult(null);
+                    setJoined(false);
+                    setEmail("");
+                    setInsight(null);
+                  }}
+                  className="mt-4 text-[9px] uppercase tracking-[3px] text-[var(--taupe)] hover:text-[var(--darkest)] transition-colors"
+                >
+                  ← Retake quiz
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// ── About ─────────────────────────────────────────────────────────────────────
+
+function About() {
+  return (
+    <section id="about" className="bg-[var(--darkest)] text-[var(--bone)] overflow-hidden">
+      {/* Founder story */}
+      <div className="max-w-[720px] mx-auto">
+        <div className="py-[80px] px-10 md:px-16 flex flex-col justify-center">
+          <motion.p
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-60px" }}
+            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+            className="text-xl md:text-2xl leading-snug font-light mb-14 text-[var(--bone)]/85"
+          >
+            Noma was founded by a woman who felt nauseated trying to work out on
+            a GLP-1. The existing supplement market had nothing designed for her.
+          </motion.p>
+
+          <div>
+            {[
+              "Evidence over aspiration.",
+              "Designed for perimenopause, not twenty-two.",
+              "No proprietary blends. Full transparency.",
+              "Taste that doesn't fight your nausea.",
+            ].map((principle, idx) => (
+              <motion.div
+                key={idx}
+                initial={{ opacity: 0, x: 16 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, margin: "-40px" }}
+                transition={{
+                  duration: 0.7,
+                  delay: idx * 0.08,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="border-t border-[var(--taupe)]/25 py-5 text-base font-light tracking-wide text-[var(--bone)]/80 last:border-b"
+              >
+                {principle}
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Strength image */}
+      <div className="relative overflow-hidden h-[40vw] max-h-[460px]">
+        <img
+          src="/images/about_strength.png"
+          alt="Woman doing dumbbell curl in warm, light-filled home gym"
+          className="w-full h-full object-cover object-center"
+          onError={(e) => { e.currentTarget.style.display = "none"; }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[var(--darkest)]/40 via-transparent to-[var(--darkest)]/20" />
+      </div>
+    </section>
+  );
+}
+
+// ── Waitlist ──────────────────────────────────────────────────────────────────
+
+function Waitlist() {
+  const [email, setEmail] = useState("");
+  const [preference, setPreference] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const joinWaitlistMut = useJoinWaitlist();
+  const { data: countData } = useGetWaitlistCount();
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email) return;
+    joinWaitlistMut.mutate(
+      { data: { email, productPreference: preference } },
+      { onSuccess: () => setSubmitted(true) }
+    );
+  };
+
+  const count = countData?.count ?? 0;
+  const progressPct = Math.min((count / 500) * 100, 100);
+
+  const preferences: { value: string; label: string }[] = [
+    { value: "ground", label: "Ground — daily" },
+    { value: "lift", label: "Lift — workout" },
+    { value: "both", label: "Both" },
+  ];
+
+  return (
+    <section id="join" className="bg-[var(--bone)] overflow-hidden">
+      <div className="grid lg:grid-cols-2 min-h-[600px]">
+        {/* Left — image */}
+        <div className="relative overflow-hidden aspect-[3/4] lg:aspect-auto">
+          <img
+            src="/images/waitlist_morning.png"
+            alt="Woman at linen table with ceramic cup, morning light"
+            className="w-full h-full object-cover object-center"
+            onError={(e) => { e.currentTarget.style.display = "none"; }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[var(--bone)]/20" />
+        </div>
+
+        {/* Right — form */}
+        <div className="flex flex-col justify-center py-[80px] px-10 md:px-16">
+          <motion.h2
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-60px" }}
+            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+            className="text-4xl md:text-5xl lg:text-6xl mb-5 leading-tight"
+          >
+            Be the first<br />
+            <span className="italic text-[var(--accent-color)]">to move well.</span>
+          </motion.h2>
+
+          <motion.p
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+            className="text-base font-light text-[var(--deep)] mb-3"
+          >
+            Opening early access to the first cohort in late 2026.
+          </motion.p>
+
+          {/* Progress bar */}
+          <div className="max-w-md mb-2">
+            <div className="w-full bg-[var(--taupe)]/20" style={{ height: 2 }}>
+              <div
+                className="bg-[var(--accent-color)]"
+                style={{
+                  height: 2,
+                  width: `${progressPct}%`,
+                  transition: "width 1s ease-out",
+                }}
+              />
+            </div>
+            <p className="text-[9px] uppercase tracking-[3px] text-[var(--taupe)] mt-2 text-right">
+              {count > 0 ? `${count} of 500 spots claimed` : "Be among the first 500"}
+            </p>
+          </div>
+
+          {!submitted ? (
+            <form onSubmit={handleSubmit} className="space-y-4 max-w-md mt-8">
+              <div>
+                <p className="text-[10px] uppercase tracking-[3px] text-[var(--taupe)] mb-3">
+                  I'm most interested in
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  {preferences.map((p) => {
+                    const selected = preference === p.value;
+                    return (
+                      <button
+                        key={p.value}
+                        type="button"
+                        onClick={() => setPreference(selected ? null : p.value)}
+                        className={`flex-1 px-4 py-2.5 text-[11px] uppercase tracking-[2px] border transition-colors ${
+                          selected
+                            ? "bg-[var(--darkest)] border-[var(--darkest)] text-[var(--bone)]"
+                            : "bg-transparent border-[var(--taupe)]/60 text-[var(--deep)] hover:border-[var(--darkest)]"
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <input
+                type="email"
+                placeholder="YOUR EMAIL ADDRESS"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="w-full p-4 bg-transparent border border-[var(--taupe)]/60 text-sm font-light placeholder:text-[var(--taupe)] focus:outline-none focus:border-[var(--darkest)] transition-colors"
+              />
+              <button
+                type="submit"
+                disabled={joinWaitlistMut.isPending}
+                className="btn-noma w-full"
+              >
+                {joinWaitlistMut.isPending ? "Joining..." : "Join the waitlist"}
+              </button>
+            </form>
+          ) : (
+            <div className="border border-[var(--taupe)]/40 p-8 max-w-md mt-8">
+              <h3 className="text-2xl mb-2">You're on the list.</h3>
+              <p className="font-light text-[var(--deep)]">We'll be in touch.</p>
+              <ReferralPrompt />
+            </div>
+          )}
+
+          <p className="text-[10px] text-[var(--taupe)]/70 max-w-sm leading-relaxed mt-16">
+            These statements have not been evaluated by the Food and Drug
+            Administration. This product is not intended to diagnose, treat,
+            cure, or prevent any disease.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ── Pricing + Ingredient Breakdown ───────────────────────────────────────────
+
+function CountUp({ target, duration = 2 }: { target: number; duration?: number }) {
+  const [count, setCount] = useState(0);
+  const ref = useRef<HTMLSpanElement>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !started.current) {
+          started.current = true;
+          const start = Date.now();
+          const tick = () => {
+            const elapsed = Date.now() - start;
+            const progress = Math.min(elapsed / (duration * 1000), 1);
+            const ease = 1 - Math.pow(1 - progress, 3);
+            setCount(Math.round(ease * target));
+            if (progress < 1) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }
+      },
+      { threshold: 0.4 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [target, duration]);
+  return <span ref={ref}>{count}</span>;
+}
+
+const GROUND_ROWS: {
+  name: string;
+  benefit: string;
+  form: string;
+  dose: string;
+  cost: number;
+}[] = [
+  { name: "Whey Protein Isolate", benefit: "Lean Mass · Muscle Preservation", form: "Grass-fed, cold-processed", dose: "20g", cost: 65 },
+  { name: "Collagen Peptides", benefit: "Skin · Hair · Nails · Joints", form: "Hydrolyzed grass-fed Type I & III", dose: "10g", cost: 50 },
+  { name: "Vitamin D3", benefit: "Bone · Immune · Mood", form: "VEGD3® Lichen-sourced", dose: "2,000 IU", cost: 12 },
+  { name: "Vitamin K2", benefit: "Arterial & Bone Health", form: "MK-7 Menaquinone", dose: "100mcg", cost: 14 },
+  { name: "Calcium", benefit: "Bone Density", form: "Calcium citrate", dose: "500mg", cost: 10 },
+  { name: "Magnesium", benefit: "Relaxation · Recovery · Sleep", form: "Bisglycinate chelate", dose: "300mg", cost: 18 },
+  { name: "Vitamin B12", benefit: "Energy · Mood", form: "Methylcobalamin", dose: "1,000mcg", cost: 12 },
+  { name: "Biotin", benefit: "Hair · Nails · Metabolism", form: "D-Biotin", dose: "5,000mcg", cost: 8 },
+  { name: "Zinc", benefit: "Immune · Hormone Support", form: "Zinc bisglycinate", dose: "15mg", cost: 10 },
+  { name: "Iron", benefit: "Energy · Oxygen Transport", form: "Ferrous bisglycinate", dose: "18mg", cost: 12 },
+  { name: "Ginger Extract", benefit: "Nausea Relief · GI Comfort", form: "Standardized 5% gingerols", dose: "1,000mg", cost: 20 },
+  { name: "Electrolyte Blend", benefit: "Hydration · Daily Balance", form: "Sodium · Potassium · Magnesium", dose: "Full blend", cost: 25 },
+];
+
+const LIFT_PRE_ROWS: typeof GROUND_ROWS = [
+  { name: "Ginger Extract", benefit: "Exercise Nausea · GI Comfort", form: "Standardized 5% gingerols", dose: "500mg", cost: 12 },
+  { name: "Electrolyte Blend", benefit: "Pre-Sweat Hydration", form: "Sodium · Potassium · Magnesium", dose: "Full blend", cost: 18 },
+  { name: "Vitamin B12", benefit: "Energy · Mental Focus", form: "Methylcobalamin", dose: "500mcg", cost: 8 },
+  { name: "L-Theanine", benefit: "Calm Focus · No Jitters", form: "Suntheanine® grade", dose: "100mg", cost: 15 },
+];
+
+const LIFT_POST_ROWS: typeof GROUND_ROWS = [
+  { name: "Creatine Monohydrate", benefit: "Muscle · Strength · Cognitive", form: "Pharmaceutical grade", dose: "5g", cost: 25 },
+  { name: "Collagen Peptides", benefit: "Connective Tissue · Recovery", form: "Hydrolyzed Type I & III", dose: "5g", cost: 22 },
+  { name: "Electrolyte Blend", benefit: "Recovery Hydration", form: "Sodium · Potassium · Magnesium", dose: "Full blend", cost: 15 },
+];
+
+function IngredientRow({
+  row,
+  badge,
+}: {
+  row: (typeof GROUND_ROWS)[0];
+  badge?: { label: string; pre: boolean };
+}) {
+  return (
+    <div className="grid grid-cols-[16px_1fr_100px] md:grid-cols-[16px_1fr_140px_80px_100px] items-start py-4 border-b border-[var(--taupe)]/20 hover:bg-[var(--taupe)]/5 transition-colors duration-150">
+      <div className="w-2 h-2 rounded-full bg-[var(--accent-color)]/50 mt-1.5 mx-auto" />
+      <div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[13px] font-medium text-[var(--darkest)]">{row.name}</span>
+          {badge && (
+            <span
+              className={`text-[8px] uppercase tracking-[2px] px-2 py-0.5 border ${
+                badge.pre
+                  ? "border-[var(--accent-color)]/40 text-[var(--accent-color)]"
+                  : "border-[var(--deep)]/30 text-[var(--deep)]"
+              }`}
+            >
+              {badge.label}
+            </span>
+          )}
+        </div>
+        <div className="text-[11px] text-[var(--taupe)] mt-0.5 leading-snug">
+          {row.benefit}
+        </div>
+      </div>
+      <div className="hidden md:block text-[11px] text-[var(--taupe)] italic self-center">
+        {row.form}
+      </div>
+      <div className="hidden md:block text-[13px] font-medium text-[var(--darkest)] self-center">
+        {row.dose}
+      </div>
+      <div className="text-[13px] font-medium text-[var(--darkest)] text-right self-center">
+        ${row.cost}
+      </div>
+    </div>
+  );
+}
+
+function TableHeader() {
+  return (
+    <div className="grid grid-cols-[16px_1fr_100px] md:grid-cols-[16px_1fr_140px_80px_100px] pb-3 border-b-2 border-[var(--taupe)]/40 mb-1">
+      <div />
+      <div className="text-[10px] uppercase tracking-[3px] text-[var(--deep)] font-medium">Ingredient / Benefit</div>
+      <div className="hidden md:block text-[10px] uppercase tracking-[3px] text-[var(--deep)] font-medium">Form</div>
+      <div className="hidden md:block text-[10px] uppercase tracking-[3px] text-[var(--deep)] font-medium">Dose</div>
+      <div className="text-[10px] uppercase tracking-[3px] text-[var(--deep)] font-medium text-right">Cost / mo</div>
+    </div>
+  );
+}
+
+function WhyNoma() {
+
+  return (
+    <section id="why" className="bg-[var(--bone)]">
+      {/* Header */}
+      <div className="max-w-[1200px] mx-auto px-8 pt-[100px] pb-16 text-center">
+        <motion.p
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true, margin: "-60px" }}
+          transition={{ duration: 0.7 }}
+          className="text-[9px] uppercase tracking-[4px] text-[var(--taupe)] mb-5"
+        >
+          Why Noma
+        </motion.p>
+        <motion.h2
+          initial={{ opacity: 0, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-60px" }}
+          transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+          className="font-serif italic text-3xl md:text-4xl text-[var(--darkest)] mb-4"
+        >
+          Premium ingredients. A fraction of the cost.
+        </motion.h2>
+        <motion.p
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true, margin: "-40px" }}
+          transition={{ duration: 0.8, delay: 0.1 }}
+          className="text-sm font-light text-[var(--deep)]/70 max-w-xl mx-auto"
+        >
+          Every ingredient sourced at pharmaceutical grade. Priced against what you'd pay buying each one separately.
+        </motion.p>
+      </div>
+
+      {/* ── Ingredient Tables ── */}
+      <div className="border-t border-[var(--taupe)]/20 py-16 px-8 bg-[var(--sand)]">
+        <div className="max-w-[1200px] mx-auto">
+
+          {/* Ground table */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-40px" }}
+            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+            className="bg-[var(--bone)] p-6 md:p-8"
+          >
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <p className="text-[9px] uppercase tracking-[4px] text-[var(--accent-color)] mb-1">01 — Ground</p>
+                <p className="text-[11px] text-[var(--taupe)]">Daily foundation · 30 pouches · Every day</p>
+              </div>
+            </div>
+            <TableHeader />
+            {GROUND_ROWS.map((row) => (
+              <IngredientRow key={row.name + "g"} row={row} />
+            ))}
+            <div className="pt-5 mt-3 flex justify-between items-baseline border-t-2 border-[var(--taupe)]/20">
+              <span className="text-[10px] uppercase tracking-[3px] text-[var(--taupe)]">
+                Ground — if bought separately
+              </span>
+              <span className="font-serif text-[24px] text-[var(--darkest)]">
+                ~$256 / month
+              </span>
+            </div>
+          </motion.div>
+
+          {/* Lift table */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-40px" }}
+            transition={{ duration: 0.8, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-4 bg-[var(--bone)] p-6 md:p-8"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <div>
+                <p className="text-[9px] uppercase tracking-[4px] text-[var(--accent-color)] mb-1">02 — Lift</p>
+                <p className="text-[11px] text-[var(--taupe)]">Workout add-on · 12 pouches · 3x per week</p>
+              </div>
+            </div>
+            <p className="text-[11px] font-light italic text-[var(--deep)]/60 mb-6">
+              Taken alongside Ground on training days. Individual costs below reflect standalone purchase prices.
+            </p>
+
+            <p className="text-[10px] uppercase tracking-[3px] text-[var(--accent-color)] mb-3 font-medium">
+              Pre-workout stick
+            </p>
+            <TableHeader />
+            {LIFT_PRE_ROWS.map((row) => (
+              <IngredientRow
+                key={row.name + "pre"}
+                row={row}
+                badge={{ label: "PRE", pre: true }}
+              />
+            ))}
+
+            <p className="text-[10px] uppercase tracking-[3px] text-[var(--deep)] mt-7 mb-3 font-medium">
+              Post-workout stick
+            </p>
+            <TableHeader />
+            {LIFT_POST_ROWS.map((row) => (
+              <IngredientRow
+                key={row.name + "post"}
+                row={row}
+                badge={{ label: "POST", pre: false }}
+              />
+            ))}
+
+            <div className="pt-5 mt-3 flex justify-between items-baseline border-t-2 border-[var(--taupe)]/20">
+              <span className="text-[10px] uppercase tracking-[3px] text-[var(--taupe)]">
+                Lift — if bought separately
+              </span>
+              <span className="font-serif text-[24px] text-[var(--darkest)]">
+                ~$115 / month
+              </span>
+            </div>
+            <p className="text-[11px] font-light italic text-[var(--deep)]/60 mt-2">
+              Costs shown for 12 workout servings per month (3x per week).
+            </p>
+          </motion.div>
+
+          {/* Combined callout — side-by-side */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-40px" }}
+            transition={{ duration: 0.8, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-10 bg-[var(--parchment)] py-12 px-8"
+          >
+            <div className="grid lg:grid-cols-2 divide-[var(--taupe)]/20 lg:divide-x">
+
+              {/* LEFT — bought separately */}
+              <div className="lg:pr-10 pb-8 lg:pb-0">
+                <p className="text-[9px] uppercase tracking-[3px] text-[var(--taupe)] mb-3">
+                  Full stack — bought separately
+                </p>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="font-serif text-[56px] font-light text-[var(--darkest)] leading-none tracking-tight">
+                    ~$<CountUp target={371} duration={1.8} />
+                  </span>
+                  <span className="font-serif text-[18px] text-[var(--taupe)]">/ month</span>
+                </div>
+                <p className="font-light text-[13px] text-[var(--deep)] mt-3 leading-relaxed">
+                  All Ground + Lift ingredients purchased individually at premium quality
+                </p>
+                <div className="border-t border-[var(--taupe)]/20 mt-6 mb-4" />
+                <div className="space-y-2">
+                  <div className="flex justify-between text-[11px] text-[var(--taupe)]">
+                    <span>Ground ingredients alone</span>
+                    <span>~$256 / mo</span>
+                  </div>
+                  <div className="flex justify-between text-[11px] text-[var(--taupe)]">
+                    <span>Lift ingredients alone</span>
+                    <span>~$115 / mo</span>
+                  </div>
+                  <div className="border-t border-[var(--taupe)]/20 my-2" />
+                  <div className="flex justify-between text-[11px] text-[var(--deep)]">
+                    <span>Combined if bought separately</span>
+                    <span>~$371 / mo</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Mobile divider */}
+              <div className="border-t border-[var(--taupe)]/20 mb-8 lg:hidden" />
+
+              {/* RIGHT — The Noma Protocol */}
+              <div className="lg:pl-10">
+                <div className="bg-[var(--sand)] p-8 h-full">
+                  <p className="text-[9px] uppercase tracking-[3px] text-[var(--accent-color)] mb-3">
+                    The Noma Protocol
+                  </p>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-serif text-[56px] font-light text-[var(--darkest)] leading-none tracking-tight">
+                      $75
+                    </span>
+                    <span className="font-serif text-[18px] text-[var(--taupe)]">/ month</span>
+                  </div>
+                  <span className="inline-block font-serif italic text-[24px] text-[var(--accent-color)] mt-3 mb-1 border-b border-[var(--accent-color)]/30 pb-1">
+                    Save ~$296 every month
+                  </span>
+                  <p className="font-light text-[13px] text-[var(--deep)] mb-1">
+                    Ground daily + Lift 3x per week. Everything included.
+                  </p>
+                  <p className="text-[9px] uppercase tracking-[3px] text-[var(--taupe)] mb-6">
+                    $2.50 per day
+                  </p>
+                  <div className="border-t border-[var(--taupe)]/30 mb-6" />
+                  <div className="space-y-2 mb-6">
+                    {[
+                      "Pharmaceutical-grade ingredients",
+                      "Dosed specifically for GLP-1 users",
+                      "One compostable pouch daily — nothing to manage",
+                    ].map((pt) => (
+                      <p key={pt} className="text-[12px] font-light text-[var(--deep)]">
+                        <span className="text-[var(--accent-color)]">✓</span>{" "}
+                        {pt}
+                      </p>
+                    ))}
+                  </div>
+                  <OrderNowFlow productName="both" ctaLabel="Order now — Full system" />
+                </div>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Disclaimer */}
+          <p className="text-[10px] text-[var(--taupe)]/70 italic leading-relaxed max-w-2xl mx-auto text-center mt-8">
+            Individual costs based on premium supplement brands including Thorne, Momentous, Vital Proteins, Suntheanine, and LMNT (April 2026 pricing). All costs are approximate and vary by retailer and quantity. Noma is not affiliated with any brands referenced. These statements have not been evaluated by the FDA.
+          </p>
+        </div>
+      </div>
+
+      {/* Sustainability strip */}
+      <div className="border-t border-[var(--taupe)]/20 bg-[var(--sand)] px-8 py-6 flex flex-col sm:flex-row justify-between gap-3">
+        <p className="text-[9px] uppercase tracking-[3px] text-[var(--taupe)]">
+          Single-use compostable · Plant-based film · Zero plastic
+        </p>
+        <p className="text-[9px] uppercase tracking-[3px] text-[var(--taupe)]">
+          Monthly refill subscription · Ships late 2026
+        </p>
+      </div>
+    </section>
+  );
+}
+
+// ── Behavioral callout (between Products & Science) ──────────────────────────
+
+function BehavioralCallout() {
+  return (
+    <section className="bg-[var(--darkest)] py-24 md:py-28 px-8">
+      <motion.p
+        initial={{ opacity: 0, y: 20 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-80px" }}
+        transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+        className="font-serif italic text-2xl md:text-3xl lg:text-4xl leading-snug text-[var(--bone)]/85 max-w-[680px] mx-auto text-center"
+      >
+        Picking up the Lift pouch is the micro-commitment to move. The empty pouch at day's end is the proof.
+      </motion.p>
+    </section>
+  );
+}
+
+// ── Who this is for (between Science & Quiz) ─────────────────────────────────
+
+function WhoFor() {
+  const statements = [
+    "You tried to work out last week and felt too nauseated to finish.",
+    "Your doctor said watch your protein but didn't explain how to hit 1.6g when you're not hungry.",
+    "You've been taking a multivitamin designed for someone twenty years younger.",
+    "You want to stay active on this medication. You just need something built for exactly this.",
+  ];
+  return (
+    <section id="for" className="bg-[var(--bone)] py-[100px]">
+      <div className="max-w-[1200px] mx-auto px-8 grid lg:grid-cols-2 gap-16 lg:gap-24 items-start">
+        <div>
+          <motion.p
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration: 0.7 }}
+            className="text-[9px] uppercase tracking-[4px] text-[var(--taupe)] mb-6"
+          >
+            For you, if
+          </motion.p>
+          <motion.h2
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+            className="text-3xl md:text-4xl leading-snug text-[var(--darkest)]"
+          >
+            You've been trying to show up. Your body just needs the right support.
+          </motion.h2>
+        </div>
+        <div>
+          {statements.map((s, idx) => (
+            <motion.div
+              key={idx}
+              initial={{ opacity: 0, x: 16 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, margin: "-40px" }}
+              transition={{ duration: 0.7, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
+              className="border-t border-[var(--taupe)]/25 py-5 text-[16px] md:text-[17px] font-light leading-relaxed text-[var(--deep)] last:border-b"
+            >
+              {s}
+            </motion.div>
+          ))}
+          <button
+            onClick={() => scrollTo("quiz")}
+            className="mt-8 text-[10px] uppercase tracking-[3px] text-[var(--taupe)] hover:text-[var(--darkest)] transition-colors"
+          >
+            Find your routine →
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ── Referral prompt (used on waitlist success) ───────────────────────────────
+
+function ReferralPrompt({ centered = false }: { centered?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore — clipboard may be blocked
+    }
+  };
+  return (
+    <div className={`mt-6 space-y-3 ${centered ? "flex flex-col items-center" : ""}`}>
+      <p className="text-[10px] uppercase tracking-[3px] text-[var(--taupe)]">
+        Know someone on a GLP-1? Share this.
+      </p>
+      <button
+        type="button"
+        onClick={handleCopy}
+        className="text-[10px] uppercase tracking-[3px] border-b border-[var(--taupe)]/50 text-[var(--deep)] pb-px hover:text-[var(--darkest)] hover:border-[var(--darkest)] transition-colors"
+      >
+        {copied ? "Copied." : "Copy link"}
+      </button>
+    </div>
+  );
+}
+
+// ── Footer ────────────────────────────────────────────────────────────────────
+
+function Footer() {
+  return (
+    <footer className="bg-[var(--darkest)] text-[var(--taupe)] py-12 border-t border-[var(--taupe)]/10">
+      <div className="max-w-[1200px] mx-auto px-8 flex flex-col md:flex-row justify-between items-center gap-6">
+        <div className="font-serif italic text-3xl text-[var(--bone)] tracking-widest">
+          noma
+        </div>
+        <div className="text-[10px] uppercase tracking-[3px] text-center">
+          &copy; 2026 Noma Health &nbsp;&middot;&nbsp; These statements have not
+          been evaluated by the FDA.
+        </div>
+        <div className="flex gap-8 text-[10px] uppercase tracking-[3px]">
+          <a href="#" className="hover:text-[var(--bone)] transition-colors">
+            Instagram
+          </a>
+          <a href="#" className="hover:text-[var(--bone)] transition-colors">
+            Contact
+          </a>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+// ── Dashboard (founder, /dashboard route, password-gated) ────────────────────
+
+function PasswordGate({ onUnlock }: { onUnlock: () => void }) {
+  const [pw, setPw] = useState("");
+  const [err, setErr] = useState(false);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pw === "noma2026") {
+      localStorage.setItem("noma_dash", "granted");
+      onUnlock();
+    } else {
+      setErr(true);
+    }
+  };
+  return (
+    <main className="min-h-screen bg-[var(--bone)] flex items-center justify-center px-8">
+      <form onSubmit={submit} className="w-full max-w-sm">
+        <p className="text-[10px] uppercase tracking-[5px] text-[var(--taupe)] text-center mb-5">
+          Founder access
+        </p>
+        <h1 className="font-serif italic text-4xl text-[var(--darkest)] mb-10 text-center">
+          Noma Dashboard
+        </h1>
+        <input
+          type="password"
+          placeholder="PASSWORD"
+          value={pw}
+          onChange={(e) => {
+            setPw(e.target.value);
+            setErr(false);
+          }}
+          autoFocus
+          className="w-full p-4 bg-transparent border border-[var(--taupe)]/60 text-sm font-light placeholder:text-[var(--taupe)] focus:outline-none focus:border-[var(--darkest)] transition-colors mb-3"
+        />
+        <button type="submit" className="btn-noma w-full">
+          Enter
+        </button>
+        {err && (
+          <p className="text-xs text-red-700/80 mt-3 text-center font-light">
+            Incorrect password.
+          </p>
+        )}
+      </form>
+    </main>
+  );
+}
+
+function StatCard({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div className="bg-[var(--parchment)] p-8 md:p-10">
+      <div className="text-5xl md:text-6xl font-serif font-light text-[var(--darkest)] tracking-tight mb-3">
+        {value}
+      </div>
+      <div className="text-[10px] uppercase tracking-[3px] text-[var(--taupe)]">
+        {label}
+      </div>
+    </div>
+  );
+}
+
+function DistributionBars({
+  title,
+  data,
+}: {
+  title: string;
+  data: Record<string, number>;
+}) {
+  const entries = Object.entries(data);
+  const total = entries.reduce((s, [, c]) => s + c, 0);
+  return (
+    <div>
+      <p className="text-[10px] uppercase tracking-[3px] text-[var(--taupe)] mb-5">
+        {title}
+      </p>
+      <div className="space-y-3">
+        {entries.length === 0 && (
+          <p className="text-sm font-light text-[var(--deep)]/60 italic">
+            No responses yet.
+          </p>
+        )}
+        {entries.map(([opt, c]) => {
+          const pct = total > 0 ? (c / total) * 100 : 0;
+          return (
+            <div key={opt}>
+              <div className="flex justify-between items-baseline mb-1.5">
+                <span className="text-[13px] font-light text-[var(--deep)]">
+                  {opt}
+                </span>
+                <span className="text-[10px] uppercase tracking-[2px] text-[var(--taupe)]">
+                  {c} · {pct.toFixed(0)}%
+                </span>
+              </div>
+              <div className="w-full bg-[var(--taupe)]/15 h-[3px]">
+                <div
+                  className="bg-[var(--accent-color)] h-[3px]"
+                  style={{ width: `${pct}%`, transition: "width 0.6s ease-out" }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function DashboardContent() {
+  const { data, isLoading, error } = useGetAdminDashboard();
+
+  const handleLogout = () => {
+    localStorage.removeItem("noma_dash");
+    window.location.reload();
+  };
+
+  if (isLoading) {
+    return (
+      <main className="min-h-screen bg-[var(--bone)] flex items-center justify-center">
+        <p className="text-[10px] uppercase tracking-[4px] text-[var(--taupe)]">
+          Loading…
+        </p>
+      </main>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <main className="min-h-screen bg-[var(--bone)] flex items-center justify-center">
+        <p className="text-sm font-light text-[var(--deep)]">
+          Failed to load dashboard data.
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-[var(--bone)] font-sans text-[var(--foreground)]">
+      <header className="border-b border-[var(--taupe)]/20 py-6 px-8">
+        <div className="max-w-[1200px] mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-6">
+            <span className="font-serif italic text-2xl text-[var(--darkest)] tracking-widest">
+              noma
+            </span>
+            <span className="text-[10px] uppercase tracking-[4px] text-[var(--taupe)]">
+              Founder dashboard
+            </span>
+          </div>
+          <button
+            onClick={handleLogout}
+            className="text-[10px] uppercase tracking-[3px] text-[var(--taupe)] hover:text-[var(--darkest)] transition-colors"
+          >
+            Sign out
+          </button>
+        </div>
+      </header>
+
+      <div className="max-w-[1200px] mx-auto px-8 py-16 space-y-16">
+        {/* Stat cards */}
+        <section>
+          <h2 className="text-3xl md:text-4xl mb-8">At a glance</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-[var(--taupe)]/20">
+            <StatCard label="Total waitlist" value={data.totalCount} />
+            <StatCard label="Ground interest" value={data.groundCount} />
+            <StatCard label="Lift interest" value={data.liftCount} />
+            <StatCard label="Both / full system" value={data.bothCount} />
+          </div>
+        </section>
+
+        {/* Quiz distribution */}
+        <section>
+          <h2 className="text-3xl md:text-4xl mb-8">Quiz answers</h2>
+          <div className="grid md:grid-cols-3 gap-12 bg-[var(--parchment)] p-8 md:p-10">
+            <DistributionBars
+              title="01 — Time on GLP-1"
+              data={data.quizDistribution.q1}
+            />
+            <DistributionBars
+              title="02 — Biggest challenge"
+              data={data.quizDistribution.q2}
+            />
+            <DistributionBars
+              title="03 — Current routine"
+              data={data.quizDistribution.q3}
+            />
+          </div>
+        </section>
+
+        {/* Recent signups */}
+        <section>
+          <h2 className="text-3xl md:text-4xl mb-8">Recent signups</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm font-light">
+              <thead>
+                <tr className="border-b border-[var(--taupe)]/30">
+                  <th className="text-left py-3 px-3 text-[10px] uppercase tracking-[3px] text-[var(--taupe)] font-normal">
+                    Email
+                  </th>
+                  <th className="text-left py-3 px-3 text-[10px] uppercase tracking-[3px] text-[var(--taupe)] font-normal">
+                    Preference
+                  </th>
+                  <th className="text-left py-3 px-3 text-[10px] uppercase tracking-[3px] text-[var(--taupe)] font-normal">
+                    Quiz result
+                  </th>
+                  <th className="text-left py-3 px-3 text-[10px] uppercase tracking-[3px] text-[var(--taupe)] font-normal">
+                    Signed up
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.recentSignups.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="py-6 px-3 text-[var(--deep)]/60 italic text-center"
+                    >
+                      No signups yet.
+                    </td>
+                  </tr>
+                )}
+                {data.recentSignups.map((r) => {
+                  const truncated =
+                    r.email.length > 32 ? r.email.slice(0, 30) + "…" : r.email;
+                  const date = new Date(r.createdAt);
+                  return (
+                    <tr
+                      key={r.id}
+                      className="border-b border-[var(--taupe)]/15 text-[var(--deep)]"
+                    >
+                      <td className="py-3 px-3">{truncated}</td>
+                      <td className="py-3 px-3 text-[var(--taupe)]">
+                        {r.productPreference ?? "—"}
+                      </td>
+                      <td className="py-3 px-3 text-[var(--taupe)]">
+                        {r.quizResult ?? "—"}
+                      </td>
+                      <td className="py-3 px-3 text-[10px] uppercase tracking-[2px] text-[var(--taupe)]">
+                        {date.toLocaleString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function Dashboard() {
+  const [unlocked, setUnlocked] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      localStorage.getItem("noma_dash") === "granted",
+  );
+  if (!unlocked) return <PasswordGate onUnlock={() => setUnlocked(true)} />;
+  return <DashboardContent />;
+}
+
+// ── Root ──────────────────────────────────────────────────────────────────────
+
+function App() {
+  const isDashboard =
+    typeof window !== "undefined" && window.location.pathname.startsWith("/dashboard");
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        {isDashboard ? (
+          <Dashboard />
+        ) : (
+          <main className="min-h-screen bg-[var(--bone)] font-sans text-[var(--foreground)] selection:bg-[var(--accent-color)] selection:text-[var(--bone)]">
+            <Navbar />
+            <Hero />
+            <Quiz />
+            <Products />
+            <WhyNoma />
+            <BehavioralCallout />
+            <Science />
+            <WhoFor />
+            <About />
+            <Waitlist />
+            <Footer />
+          </main>
+        )}
+        <Toaster />
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;
